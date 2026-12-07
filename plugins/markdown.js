@@ -5,31 +5,36 @@ import { bundledLanguages, createHighlighter } from 'shiki'
 /**
  * 构建期 Markdown 渲染器：Markdown → { html, toc, text }。
  *
- * 以前是浏览器里用 md-editor-v3 的 MdPreview 现场渲染：
- *   - 首页也得下载 KaTeX（约 270KB），文章页再加 160KB 的编辑器运行时
- *   - 页面 HTML 里没有正文，搜索引擎和微信/QQ 的链接预览只能看到一个空壳
- * 现在渲染挪到构建时（dev 模式下由 Vite 插件按需调用），浏览器拿到的就是成品 HTML，
- * 公式、代码高亮都已经是静态标记，只需要 CSS。
- *
- * 支持的语法：CommonMark + 表格 + 删除线 + 自动链接 + 内联 HTML，
- * 以及 $行内公式$ / $$块级公式$$（KaTeX）和 ```lang 代码块（Shiki，亮/暗双主题）。
+ * 支持：
+ * - CommonMark + 表格 + 删除线 + 自动链接 + 内联 HTML
+ * - $行内公式$ / $$块级公式$$（KaTeX）
+ * - ```lang 代码块（Shiki，亮/暗双主题，带顶栏语言标签与一键复制）
+ * - GitHub 风格提示块：> [!NOTE] / [!TIP] / [!IMPORTANT] / [!WARNING] / [!CAUTION]
+ * - 独立图片自动包成 <figure> + <figcaption>（配合前端灯箱点击放大）
+ * - mode: 'web'（默认，网页用）| 'rss'（订阅源用：纯 MathML、去掉网页交互按钮和锚点）
  */
 
 const CODE_THEMES = { light: 'github-light', dark: 'github-dark' }
-// 这些名字按纯文本处理，不走高亮
 const PLAIN_LANGS = new Set(['', 'text', 'txt', 'plain', 'plaintext', 'output', 'log'])
+
+const CALLOUT_LABELS = {
+  NOTE: '注',
+  TIP: '提示',
+  IMPORTANT: '要点',
+  WARNING: '注意',
+  CAUTION: '警示',
+}
 
 let highlighterPromise = null
 
 function getHighlighter() {
-  // 语言按需加载（见 render 里的预扫描），这里只先把两个主题装好
   highlighterPromise ||= createHighlighter({ themes: Object.values(CODE_THEMES), langs: [] })
   return highlighterPromise
 }
 
 /**
  * 标题 id：完全由标题文本推导，同文本必然同 id，跟渲染顺序无关。
- * 规则和旧版（md-editor-v3 时期）保持一致，已经分享出去的小节链接 id 不会变。
+ * 规则与历史版本保持一致，确保已经分享出去的小节链接永不失效。
  */
 export function headingId(text) {
   const raw = String(text ?? '').trim()
@@ -38,10 +43,8 @@ export function headingId(text) {
     .replace(/[^\w一-龥]+/g, '-')
     .replace(/^-+|-+$/g, '')
   if (slug) {
-    // 数字打头的 id 当 CSS 选择器是非法的，加个前缀
     return /^[0-9]/.test(slug) ? `s-${slug}` : slug
   }
-  // 全是标点/数学符号时退化成文本哈希，仍然是确定性的
   let hash = 0
   for (let i = 0; i < raw.length; i += 1) {
     hash = (hash * 31 + raw.charCodeAt(i)) | 0
@@ -51,9 +54,14 @@ export function headingId(text) {
 
 /* ---------- KaTeX ---------- */
 
-function renderMath(content, displayMode) {
-  // throwOnError: false —— 公式写错时显示红色源码而不是让整个构建失败
-  return katex.renderToString(content, { displayMode, throwOnError: false, strict: false })
+function renderMath(content, displayMode, mode) {
+  return katex.renderToString(content, {
+    displayMode,
+    throwOnError: false,
+    strict: false,
+    // RSS 阅读器不会加载 KaTeX CSS，只输出标准 MathML 避免公式重复渲染和错位
+    output: mode === 'rss' ? 'mathml' : 'htmlAndMathml',
+  })
 }
 
 /** 行内：$...$；也接受段落里的 $$...$$（按块级样式渲染）。 */
@@ -70,7 +78,6 @@ function mathInline(state, silent) {
   for (;;) {
     end = src.indexOf(marker, end)
     if (end === -1) return false
-    // \$ 是转义的美元符，不算结束
     if (src.charCodeAt(end - 1) === 0x5c /* \ */) {
       end += 1
       continue
@@ -81,7 +88,6 @@ function mathInline(state, silent) {
   const content = src.slice(contentStart, end)
   if (!content) return false
   if (!display) {
-    // 「价格 $5 到 $6」这种不是公式：开头结尾不能是空白，收尾 $ 后不能紧跟数字
     if (/^\s|\s$/.test(content) || /\d/.test(src[end + 1] || '')) return false
   }
 
@@ -137,7 +143,6 @@ function mathBlock(state, startLine, endLine, silent) {
 
 /* ---------- 工具 ---------- */
 
-/** inline token 的纯文本（标题文字、目录、搜索索引用）。 */
 function inlineText(token) {
   if (!token?.children) return token?.content || ''
   return token.children
@@ -157,28 +162,120 @@ function withBase(base, path) {
   return base + path.slice(1)
 }
 
+/* ---------- Core 插件：Callout / Figure / Headings ---------- */
+
+/** 把 GitHub 风格 > [!NOTE] ... 转换成语义化 callout 提示块。 */
+function transformCallouts(state) {
+  const { tokens } = state
+  for (let i = 0; i < tokens.length; i += 1) {
+    if (tokens[i].type !== 'blockquote_open') continue
+
+    // 找到配对的 blockquote_close
+    let depth = 1
+    let closeIdx = -1
+    for (let j = i + 1; j < tokens.length; j += 1) {
+      if (tokens[j].type === 'blockquote_open') depth += 1
+      else if (tokens[j].type === 'blockquote_close') {
+        depth -= 1
+        if (depth === 0) {
+          closeIdx = j
+          break
+        }
+      }
+    }
+    if (closeIdx === -1) continue
+
+    const firstInline = tokens[i + 2]
+    if (tokens[i + 1]?.type !== 'paragraph_open' || firstInline?.type !== 'inline') continue
+
+    const match = /^\[!(NOTE|TIP|IMPORTANT|WARNING|CAUTION)\](?:[ \t]+([^\n]*))?(?:\n|$)/i.exec(
+      firstInline.content
+    )
+    if (!match) continue
+
+    const kind = match[1].toUpperCase()
+    const customTitle = (match[2] || '').trim()
+    const label = customTitle || CALLOUT_LABELS[kind] || kind
+
+    // 从 inline.children 中剥离首行标记
+    const children = firstInline.children || []
+    if (children.length && children[0].type === 'text') {
+      children[0].content = children[0].content.replace(
+        /^\[!(NOTE|TIP|IMPORTANT|WARNING|CAUTION)\](?:[ \t]+[^\n]*)?/i,
+        ''
+      )
+      if (!children[0].content) children.shift()
+      if (children[0]?.type === 'softbreak' || children[0]?.type === 'hardbreak') children.shift()
+    }
+    firstInline.content = firstInline.content.slice(match[0].length)
+
+    tokens[i].tag = 'aside'
+    tokens[i].attrSet('class', `callout callout-${kind.toLowerCase()}`)
+    tokens[closeIdx].tag = 'aside'
+
+    const titleToken = new state.Token('html_block', '', 0)
+    titleToken.content = `<p class="callout-title">${state.md.utils.escapeHtml(label)}</p>\n`
+
+    // 如果第一段剥离标记后已空，直接替换成 titleToken；否则插在第一段之前
+    const paragraphEmpty = !firstInline.children?.some(c => c.type !== 'text' || c.content.trim())
+    if (paragraphEmpty) {
+      tokens.splice(i + 1, 3, titleToken)
+    } else {
+      tokens.splice(i + 1, 0, titleToken)
+    }
+  }
+}
+
+/** 把独占一段的图片转成 <figure> + <figcaption>，方便展示图注与点击灯箱放大。 */
+function transformFigures(state) {
+  const { tokens } = state
+  for (let i = 0; i < tokens.length - 2; i += 1) {
+    if (tokens[i].type !== 'paragraph_open') continue
+    const inline = tokens[i + 1]
+    if (inline?.type !== 'inline' || tokens[i + 2]?.type !== 'paragraph_close') continue
+    if (inline.children?.length !== 1 || inline.children[0].type !== 'image') continue
+
+    const img = inline.children[0]
+    const alt = inlineText(img).trim()
+
+    tokens[i].tag = 'figure'
+    tokens[i].attrSet('class', 'article-figure')
+    img.attrJoin('class', 'zoomable')
+
+    if (alt) {
+      const cap = new state.Token('html_inline', '', 0)
+      cap.content = `<figcaption>${state.md.utils.escapeHtml(alt)}</figcaption>`
+      inline.children.push(cap)
+    }
+
+    tokens[i + 2].tag = 'figure'
+  }
+}
+
 /* ---------- 渲染器 ---------- */
 
-function createMarkdownIt({ base, highlighter }) {
-  // html: true —— 内容只有作者本人写，允许内嵌 HTML（比如 <details>）
+function createMarkdownIt({ base, highlighter, mode }) {
   const md = new MarkdownIt({ html: true, linkify: true, breaks: false })
   const { escapeHtml } = md.utils
+  const isRss = mode === 'rss'
 
   md.inline.ruler.before('escape', 'math_inline', mathInline)
   md.block.ruler.before('fence', 'math_block', mathBlock, {
     alt: ['paragraph', 'reference', 'blockquote', 'list'],
   })
 
-  md.renderer.rules.math_inline = (tokens, idx) => renderMath(tokens[idx].content, false)
-  md.renderer.rules.math_inline_display = (tokens, idx) => renderMath(tokens[idx].content, true)
+  md.renderer.rules.math_inline = (tokens, idx) => renderMath(tokens[idx].content, false, mode)
+  md.renderer.rules.math_inline_display = (tokens, idx) => renderMath(tokens[idx].content, true, mode)
   md.renderer.rules.math_block = (tokens, idx) =>
-    `<div class="math-block">${renderMath(tokens[idx].content, true)}</div>\n`
+    `<div class="math-block">${renderMath(tokens[idx].content, true, mode)}</div>\n`
 
-  // 标题：生成 id、去重、收集目录，并在标题末尾挂一个「#」锚点
+  md.core.ruler.push('callouts', transformCallouts)
+  if (!isRss) md.core.ruler.push('figures', transformFigures)
+
+  // 标题：生成 id、去重、收集目录；网页模式下追加「#」锚点
   md.core.ruler.push('headings', state => {
     const { tokens, env } = state
 
-    // 正文开头的一级标题通常就是文章标题本身，页面头部已经有了，去掉免得出现两遍
     if (tokens[0]?.type === 'heading_open' && tokens[0].tag === 'h1') {
       tokens.splice(0, 3)
     }
@@ -199,19 +296,20 @@ function createMarkdownIt({ base, highlighter }) {
       token.attrSet('id', id)
       headings.push({ level: Number(token.tag.slice(1)), id, text })
 
-      const anchor = new state.Token('html_inline', '', 0)
-      anchor.content = `<a class="heading-anchor" href="#${escapeHtml(id)}" aria-label="本节链接">#</a>`
-      inline.children.push(anchor)
+      if (!isRss) {
+        const anchor = new state.Token('html_inline', '', 0)
+        anchor.content = `<a class="heading-anchor" href="#${escapeHtml(id)}" aria-label="复制本节链接">#</a>`
+        inline.children.push(anchor)
+      }
     }
 
-    // 目录只收最浅的两级（通常是 h2 / h3），depth 从 0 开始给样式缩进用
-    const minLevel = Math.min(...headings.map(h => h.level))
+    const minLevel = headings.length ? Math.min(...headings.map(h => h.level)) : 2
     env.toc = headings
       .filter(h => h.level <= minLevel + 1)
       .map(h => ({ id: h.id, text: h.text, depth: h.level - minLevel }))
   })
 
-  // 链接：站外链接新窗口打开 + 防 window.opener；站内绝对路径补上 base
+  // 链接：站外新窗口打开；站内补 base
   const renderToken = (tokens, idx, options, env, self) => self.renderToken(tokens, idx, options)
   const linkOpen = md.renderer.rules.link_open || renderToken
   md.renderer.rules.link_open = (tokens, idx, options, env, self) => {
@@ -227,35 +325,46 @@ function createMarkdownIt({ base, highlighter }) {
     return linkOpen(tokens, idx, options, env, self)
   }
 
-  // 图片：/images/x.png 自动带上 base；懒加载
+  // 图片：自动补 base + 懒加载
   const image = md.renderer.rules.image
   md.renderer.rules.image = (tokens, idx, options, env, self) => {
     const token = tokens[idx]
     token.attrSet('src', withBase(base, token.attrGet('src') || ''))
-    token.attrSet('loading', 'lazy')
-    token.attrSet('decoding', 'async')
+    if (!isRss) {
+      token.attrSet('loading', 'lazy')
+      token.attrSet('decoding', 'async')
+    }
     return image(tokens, idx, options, env, self)
   }
 
-  // 表格外面包一层负责横向滚动，表格本身保持 table 语义（读屏软件友好）
   md.renderer.rules.table_open = () => '<div class="table-wrap">\n<table>\n'
   md.renderer.rules.table_close = () => '</table>\n</div>\n'
 
-  // 代码块：Shiki 双主题高亮（颜色走 CSS 变量，跟随站点亮/暗切换）+ 复制按钮
+  // 代码块：网页版带顶栏（语言标签 + 复制按钮），RSS 版输出干净的 <pre><code>
   md.renderer.rules.fence = (tokens, idx) => {
     const token = tokens[idx]
-    const lang = token.info.trim().split(/\s+/)[0].toLowerCase()
+    const infoParts = token.info.trim().split(/\s+/)
+    const lang = (infoParts[0] || '').toLowerCase()
+    const title = infoParts.slice(1).join(' ')
     const code = token.content.replace(/\n$/, '')
+    const isPlain = PLAIN_LANGS.has(lang)
+
+    if (isRss) {
+      return `<pre><code>${escapeHtml(code)}</code></pre>\n`
+    }
 
     const inner =
-      !PLAIN_LANGS.has(lang) && highlighter.getLoadedLanguages().includes(lang)
+      !isPlain && highlighter.getLoadedLanguages().includes(lang)
         ? highlighter.codeToHtml(code, { lang, themes: CODE_THEMES, defaultColor: false })
         : `<pre class="shiki" tabindex="0"><code>${escapeHtml(code)}</code></pre>`
 
-    const langAttr = lang && !PLAIN_LANGS.has(lang) ? ` data-lang="${escapeHtml(lang)}"` : ''
+    const label = title || (!isPlain ? lang : 'text')
     return (
-      `<div class="code-block"${langAttr}>` +
+      `<div class="code-block" data-lang="${escapeHtml(lang || 'text')}">` +
+      `<div class="code-bar">` +
+      `<span class="code-lang">${escapeHtml(label)}</span>` +
       `<button class="code-copy" type="button" aria-label="复制代码">复制</button>` +
+      `</div>` +
       `${inner}</div>\n`
     )
   }
@@ -263,7 +372,6 @@ function createMarkdownIt({ base, highlighter }) {
   return md
 }
 
-/** 搜索用的纯文本：所有段落、标题、列表、表格里的文字，加上代码块内容。 */
 function collectText(tokens) {
   const parts = []
   for (const token of tokens) {
@@ -273,13 +381,9 @@ function collectText(tokens) {
   return parts.join('\n')
 }
 
-/**
- * 创建渲染函数。base 是站点 base（如 '/run-blog/'），站内绝对链接和图片会自动带上。
- * 返回的 render(markdown) 是异步的：先扫一遍用到的代码语言，按需加载语法后再渲染。
- */
-export async function createRenderer({ base = '/' } = {}) {
-  const highlighter = await getHighlighter()
-  const md = createMarkdownIt({ base, highlighter })
+export async function createRenderer({ base = '/', mode = 'web' } = {}) {
+  const highlighter = mode === 'rss' ? null : await getHighlighter()
+  const md = createMarkdownIt({ base, highlighter, mode })
   const cache = new Map()
 
   return async function render(markdown) {
@@ -289,14 +393,16 @@ export async function createRenderer({ base = '/' } = {}) {
     const env = {}
     const tokens = md.parse(source, env)
 
-    const langs = new Set(
-      tokens
-        .filter(t => t.type === 'fence')
-        .map(t => t.info.trim().split(/\s+/)[0].toLowerCase())
-        .filter(lang => lang && !PLAIN_LANGS.has(lang) && lang in bundledLanguages)
-    )
-    const missing = [...langs].filter(lang => !highlighter.getLoadedLanguages().includes(lang))
-    if (missing.length) await highlighter.loadLanguage(...missing)
+    if (highlighter) {
+      const langs = new Set(
+        tokens
+          .filter(t => t.type === 'fence')
+          .map(t => t.info.trim().split(/\s+/)[0].toLowerCase())
+          .filter(lang => lang && !PLAIN_LANGS.has(lang) && lang in bundledLanguages)
+      )
+      const missing = [...langs].filter(lang => !highlighter.getLoadedLanguages().includes(lang))
+      if (missing.length) await highlighter.loadLanguage(...missing)
+    }
 
     const result = {
       html: md.renderer.render(tokens, md.options, env),

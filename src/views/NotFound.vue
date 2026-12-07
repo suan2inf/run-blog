@@ -16,6 +16,7 @@
 }
 
 .code {
+  font-family: var(--font-mono);
   font-size: 15px;
   font-variant-numeric: tabular-nums;
   color: var(--muted);

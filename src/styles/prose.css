@@ -1,0 +1,423 @@
+/* ========== 文章正文排版 ========== */
+.markdown-body {
+  font-size: 16.5px;
+  line-height: 1.88;
+  color: var(--text);
+  overflow-wrap: break-word;
+}
+
+.markdown-body > :first-child {
+  margin-top: 0;
+}
+
+.markdown-body p {
+  margin-bottom: 1.25em;
+  text-wrap: pretty;
+}
+
+.markdown-body h2 {
+  font-size: 23px;
+  font-weight: 700;
+  line-height: 1.4;
+  letter-spacing: -0.01em;
+  margin: 2.35em 0 0.85em;
+  padding-bottom: 0.4em;
+  border-bottom: 1px solid var(--border);
+  color: var(--heading);
+}
+
+.markdown-body h3 {
+  font-size: 19px;
+  font-weight: 650;
+  line-height: 1.45;
+  margin: 1.9em 0 0.65em;
+  color: var(--heading);
+}
+
+.markdown-body h4 {
+  font-size: 16.5px;
+  font-weight: 650;
+  margin: 1.6em 0 0.5em;
+  color: var(--heading);
+}
+
+.markdown-body strong {
+  font-weight: 650;
+  color: var(--heading);
+}
+
+.markdown-body a {
+  color: var(--accent);
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+  text-decoration-color: color-mix(in srgb, var(--accent) 42%, transparent);
+  transition: color 0.15s, text-decoration-color 0.15s;
+}
+
+.markdown-body a:hover {
+  color: var(--accent-hover);
+  text-decoration-color: var(--accent-hover);
+}
+
+.markdown-body a.external-link::after {
+  content: '↗';
+  display: inline-block;
+  font-size: 0.72em;
+  margin-left: 2px;
+  opacity: 0.7;
+  text-decoration: none;
+}
+
+.markdown-body ul,
+.markdown-body ol {
+  margin-bottom: 1.25em;
+  padding-left: 1.65em;
+}
+
+.markdown-body li {
+  margin-bottom: 0.4em;
+}
+
+.markdown-body li::marker {
+  color: var(--accent);
+}
+
+.markdown-body li > ul,
+.markdown-body li > ol {
+  margin: 0.35em 0 0;
+}
+
+/* ---------- 引用块 ---------- */
+.markdown-body blockquote {
+  margin: 1.6em 0;
+  padding: 13px 18px;
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--accent);
+  border-radius: var(--radius-sm);
+  background: var(--bg-elevated);
+  box-shadow: var(--shadow-sm);
+  color: var(--muted);
+  font-size: 0.96em;
+}
+
+.markdown-body blockquote > :last-child {
+  margin-bottom: 0;
+}
+
+.markdown-body blockquote strong {
+  color: var(--heading);
+}
+
+/* ---------- Callout 提示块 ---------- */
+.markdown-body .callout {
+  margin: 1.6em 0;
+  padding: 14px 18px;
+  border: 1px solid var(--border-accent);
+  border-left: 3px solid var(--accent);
+  border-radius: var(--radius-sm);
+  background: var(--accent-bg);
+  font-size: 0.96em;
+}
+
+.markdown-body .callout-title {
+  margin-bottom: 6px;
+  font-size: 13.5px;
+  font-weight: 650;
+  letter-spacing: 0.02em;
+  color: var(--accent);
+}
+
+.markdown-body .callout > :last-child {
+  margin-bottom: 0;
+}
+
+.markdown-body .callout-tip {
+  border-color: color-mix(in srgb, #2f855a 28%, transparent);
+  border-left-color: #2f855a;
+  background: color-mix(in srgb, #2f855a 9%, var(--bg));
+}
+.markdown-body .callout-tip .callout-title {
+  color: #2f855a;
+}
+
+.markdown-body .callout-warning {
+  border-color: color-mix(in srgb, #c07016 28%, transparent);
+  border-left-color: #c07016;
+  background: color-mix(in srgb, #c07016 9%, var(--bg));
+}
+.markdown-body .callout-warning .callout-title {
+  color: #c07016;
+}
+
+.markdown-body .callout-caution {
+  border-color: color-mix(in srgb, #c53a3a 28%, transparent);
+  border-left-color: #c53a3a;
+  background: color-mix(in srgb, #c53a3a 9%, var(--bg));
+}
+.markdown-body .callout-caution .callout-title {
+  color: #c53a3a;
+}
+
+[data-theme='dark'] .markdown-body .callout-tip .callout-title {
+  color: #6fd0a0;
+}
+[data-theme='dark'] .markdown-body .callout-warning .callout-title {
+  color: #eab064;
+}
+[data-theme='dark'] .markdown-body .callout-caution .callout-title {
+  color: #ea7d7d;
+}
+
+.markdown-body hr {
+  border: none;
+  border-top: 1px solid var(--border);
+  margin: 2.5em 0;
+}
+
+/* ---------- 图片与图注 ---------- */
+.markdown-body img {
+  display: block;
+  height: auto;
+  margin: 1.8em auto;
+  border-radius: var(--radius);
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow-sm);
+}
+
+.markdown-body .article-figure {
+  margin: 2em 0;
+  text-align: center;
+}
+
+.markdown-body .article-figure img {
+  margin: 0 auto;
+}
+
+.markdown-body img.zoomable {
+  cursor: zoom-in;
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.markdown-body img.zoomable:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-md);
+}
+
+.markdown-body .article-figure figcaption {
+  margin-top: 10px;
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+  color: var(--muted);
+  line-height: 1.5;
+}
+
+/* ---------- 公式 ---------- */
+.markdown-body .katex-display {
+  margin: 1.5em 0;
+  padding: 10px 6px;
+  overflow-x: auto;
+  overflow-y: hidden;
+}
+
+.markdown-body .katex {
+  font-size: 1.03em;
+}
+
+/* ---------- 表格 ---------- */
+.markdown-body .table-wrap {
+  margin: 1.6em 0;
+  overflow-x: auto;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-sm);
+}
+
+.markdown-body table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14.5px;
+  line-height: 1.6;
+}
+
+.markdown-body th,
+.markdown-body td {
+  padding: 10px 15px;
+  border-bottom: 1px solid var(--border);
+  border-right: 1px solid var(--border);
+  text-align: left;
+  font-variant-numeric: tabular-nums;
+}
+
+.markdown-body tr:last-child td {
+  border-bottom: none;
+}
+
+.markdown-body th:last-child,
+.markdown-body td:last-child {
+  border-right: none;
+}
+
+.markdown-body th {
+  background: var(--surface);
+  font-weight: 600;
+  color: var(--heading);
+}
+
+.markdown-body tbody tr:hover {
+  background: var(--accent-bg);
+}
+
+/* ---------- 行内代码 & 代码块 ---------- */
+.markdown-body code {
+  font-family: var(--font-mono);
+  font-size: 0.86em;
+}
+
+.markdown-body :not(pre) > code {
+  padding: 0.16em 0.45em;
+  border-radius: 5px;
+  background: var(--accent-bg);
+  border: 1px solid color-mix(in srgb, var(--accent) 18%, transparent);
+  color: var(--accent);
+}
+
+.markdown-body .code-block {
+  margin: 1.6em 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  overflow: hidden;
+  background: var(--code-bg);
+  box-shadow: var(--shadow-sm);
+}
+
+.markdown-body .code-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 14px;
+  background: var(--code-bar);
+  border-bottom: 1px solid var(--border);
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.markdown-body .code-lang {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-family: var(--font-mono);
+  letter-spacing: 0.03em;
+  text-transform: lowercase;
+  user-select: none;
+}
+
+.markdown-body .code-lang::before {
+  content: '';
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--accent-soft);
+  opacity: 0.75;
+}
+
+.markdown-body .code-copy {
+  padding: 2px 10px;
+  font-size: 12px;
+  color: var(--muted);
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  cursor: pointer;
+  transition: color 0.15s, border-color 0.15s, background-color 0.15s;
+}
+
+.markdown-body .code-copy:hover {
+  color: var(--heading);
+  border-color: var(--border-accent);
+  background: var(--accent-bg);
+}
+
+.markdown-body .code-copy.copied {
+  color: #15803d;
+  border-color: color-mix(in srgb, #15803d 45%, var(--border));
+}
+
+.markdown-body .code-copy.copy-failed {
+  color: #b91c1c;
+}
+
+.markdown-body pre {
+  margin: 0;
+  padding: 16px 18px;
+  background: transparent;
+  overflow-x: auto;
+  font-size: 14.5px;
+  line-height: 1.68;
+}
+
+.markdown-body .shiki,
+.markdown-body .shiki span {
+  color: var(--shiki-light, var(--text));
+  background: transparent !important;
+}
+
+[data-theme='dark'] .markdown-body .shiki,
+[data-theme='dark'] .markdown-body .shiki span {
+  color: var(--shiki-dark, var(--text));
+}
+
+/* ---------- 标题锚点 ---------- */
+.markdown-body :is(h1, h2, h3, h4, h5, h6) {
+  position: relative;
+}
+
+.markdown-body a.heading-anchor {
+  margin-left: 8px;
+  font-size: 0.8em;
+  font-weight: 400;
+  color: var(--muted);
+  text-decoration: none;
+  opacity: 0;
+  transition: opacity 0.15s, color 0.15s;
+}
+
+.markdown-body :is(h1, h2, h3, h4, h5, h6):hover a.heading-anchor,
+.markdown-body a.heading-anchor:focus-visible {
+  opacity: 0.85;
+}
+
+.markdown-body a.heading-anchor:hover {
+  color: var(--accent);
+  opacity: 1;
+}
+
+.markdown-body a.heading-anchor.copied {
+  opacity: 1;
+  color: #15803d;
+}
+
+.markdown-body a.heading-anchor.copy-failed {
+  opacity: 1;
+  color: #b91c1c;
+}
+
+@media (max-width: 640px) {
+  .markdown-body {
+    font-size: 15.5px;
+  }
+
+  .markdown-body h2 {
+    font-size: 20px;
+  }
+
+  .markdown-body h3 {
+    font-size: 17.5px;
+  }
+
+  .markdown-body pre {
+    padding: 13px 14px;
+    font-size: 13.5px;
+  }
+}

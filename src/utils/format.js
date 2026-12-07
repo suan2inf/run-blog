@@ -17,5 +17,5 @@ export function formatDate(dateStr) {
 /** 字数展示：过万用「x.x 万」压缩，否则原样。 */
 export function formatCount(n) {
   const num = Number(n) || 0
-  return num >= 10000 ? `${(num / 10000).toFixed(1)} 万` : String(num)
+  return num >= 10000 ? `${(num / 10000).toFixed(1)}万` : String(num)
 }

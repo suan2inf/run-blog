@@ -7,7 +7,7 @@ import { parseFrontmatter } from '../src/data/text-utils.js'
 
 /**
  * 构建时生成全文 RSS 2.0 订阅源（feed.xml）。
- * 文章元数据复用 articles-manifest 插件的 buildManifest，正文复用同一套 Markdown 渲染器。
+ * 使用 mode: 'rss' 渲染：公式只输出标准 MathML，不含网页交互按钮和锚点。
  */
 function escapeXml(value) {
   return String(value)
@@ -17,19 +17,16 @@ function escapeXml(value) {
     .replace(/"/g, '&quot;')
 }
 
-/** HTML 放进 CDATA，正文中即使出现 ]]> 也不会提前结束 CDATA。 */
 function cdata(value) {
   return `<![CDATA[${String(value).replace(/]]>/g, ']]]]><![CDATA[>')}]]>`
 }
 
-/** 无日期就不伪造 pubDate，避免旧文章在每次构建后都被阅读器当成新文章。 */
 function rssDate(value) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return ''
   const date = new Date(`${value}T00:00:00+08:00`)
   return Number.isNaN(date.getTime()) ? '' : date.toUTCString()
 }
 
-/** 阅读器不在文章页上下文中，站内图片、相对链接和 #章节链接都必须改成绝对地址。 */
 function absolutizeUrls(html, articleUrl) {
   return String(html).replace(
     /\s(href|src|poster)=(["'])([^"']*)\2/g,
@@ -46,7 +43,6 @@ export function feedPlugin() {
 
   return {
     name: 'run-blog:feed',
-    // 只在浏览器产物的构建里生成；预渲染用的 SSR 构建不需要
     apply: (config, env) => env.command === 'build' && !env.isSsrBuild,
     configResolved(config) {
       base = config.base || '/'
@@ -54,28 +50,35 @@ export function feedPlugin() {
     },
     async generateBundle() {
       const articles = buildManifest()
-      const render = await createRenderer({ base })
+      const render = await createRenderer({ base, mode: 'rss' })
       const now = new Date().toUTCString()
       const items = []
 
       for (const article of articles) {
         const link = `${siteUrl}article/${encodeURIComponent(article.slug)}`
-        const file = join(process.cwd(), 'content', 'articles', `${article.slug}.md`)
-        const { content } = parseFrontmatter(readFileSync(file, 'utf8'))
+        const filePath = join(process.cwd(), 'content', 'articles', `${article.file || article.slug}.md`)
+        const { content } = parseFrontmatter(readFileSync(filePath, 'utf8'))
         const { html } = await render(content)
         const pubDate = rssDate(article.date)
         const categories = [...new Set([article.category, ...article.tags].filter(Boolean))]
+        const categoryLines = categories.map(c => `    <category>${escapeXml(c)}</category>`).join('\n')
 
-        items.push(`  <item>
-    <title>${escapeXml(article.title)}</title>
-    <link>${link}</link>
-    <guid isPermaLink="true">${link}</guid>
-    ${pubDate ? `<pubDate>${pubDate}</pubDate>` : ''}
-    <dc:creator>${escapeXml(AUTHOR)}</dc:creator>
-    ${categories.map(category => `<category>${escapeXml(category)}</category>`).join('\n    ')}
-    <description>${escapeXml(article.summary)}</description>
-    <content:encoded>${cdata(absolutizeUrls(html, link))}</content:encoded>
-  </item>`)
+        items.push(
+          [
+            '  <item>',
+            `    <title>${escapeXml(article.title)}</title>`,
+            `    <link>${link}</link>`,
+            `    <guid isPermaLink="true">${link}</guid>`,
+            pubDate ? `    <pubDate>${pubDate}</pubDate>` : '',
+            `    <dc:creator>${escapeXml(AUTHOR)}</dc:creator>`,
+            categoryLines,
+            `    <description>${escapeXml(article.summary)}</description>`,
+            `    <content:encoded>${cdata(absolutizeUrls(html, link))}</content:encoded>`,
+            '  </item>',
+          ]
+            .filter(Boolean)
+            .join('\n')
+        )
       }
 
       const feed = `<?xml version="1.0" encoding="UTF-8"?>

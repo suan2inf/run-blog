@@ -1,28 +1,57 @@
-/* ========== 设计变量 ==========
-   第六轮改版：简洁个人风。去掉了渐变、光晕、点阵这些装饰，
-   颜色只留一个强调色（墨蓝），其余都是黑白灰，靠字号、字重和留白分层次。
-   想换强调色只改 --accent / --accent-bg 两个（亮暗各一套）。 */
+/* ========== 视觉系统：蓝玫瑰与星夜 / 晨雾 ==========
+   配色提炼自头像中的蓝玫瑰靛青、丝带浅金与暮光微紫：
+   亮色是通透晨雾白 + 浮层纯白卡片 + 蓝玫瑰靛青；
+   暗色是深邃午夜蓝炭 + 玻璃微光浮层 + 雾蓝高光。 */
 :root {
-  --bg: #fcfcfb;
-  /* 次级底色：行内代码、代码块、引用、悬停底色 */
-  --surface: #f3f3f1;
-  --text: #33363b;
-  --heading: #16181c;
-  --muted: #74777d;
-  --border: #e6e6e3;
-  --accent: #2c5d8f;
-  --accent-bg: #e9eff6;
-  --radius: 6px;
+  --bg: #f6f8fc;
+  --bg-elevated: #ffffff;
+  --bg-glass: rgba(246, 248, 252, 0.78);
+  --surface: #edf1f8;
+  --surface-hover: #e3eaf5;
+  --code-bg: #f4f6fb;
+  --code-bar: #eaeff7;
 
-  /* 全站内容宽度：导航、首页、文章正文、页脚共用这一个值，左边缘始终对齐。
-     文章正文按宽版设计（约 990px，一行五十多个汉字），公式和表格放得下 */
-  --site-width: 1040px;
+  --heading: #0f172a;
+  --text: #334155;
+  --muted: #64748b;
+
+  --border: rgba(15, 23, 42, 0.08);
+  --border-strong: rgba(15, 23, 42, 0.16);
+  --border-accent: rgba(59, 110, 168, 0.34);
+
+  --accent: #3568a6;
+  --accent-hover: #254f85;
+  --accent-soft: #5f94d4;
+  --accent-bg: rgba(53, 104, 166, 0.09);
+  --gold: #b58d4d;
+  --gold-bg: rgba(181, 141, 77, 0.1);
+
+  --glow-1: rgba(88, 145, 224, 0.22);
+  --glow-2: rgba(164, 136, 212, 0.14);
+  --glow-3: rgba(206, 170, 108, 0.12);
+  --grid-line: rgba(53, 104, 166, 0.06);
+
+  --mark-bg: #fef0be;
+  --mark-text: #0f172a;
+
+  --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.04), 0 4px 14px rgba(15, 23, 42, 0.035);
+  --shadow-md: 0 10px 30px rgba(15, 23, 42, 0.08), 0 2px 8px rgba(15, 23, 42, 0.04);
+  --shadow-glow: 0 14px 36px rgba(53, 104, 166, 0.16);
+
+  --radius-sm: 8px;
+  --radius: 12px;
+  --radius-lg: 18px;
+
+  --site-width: 1020px;
   --gutter: 24px;
 
-  --font-sans: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB',
-    'Microsoft YaHei UI', 'Microsoft YaHei', 'Source Han Sans SC', 'Noto Sans CJK SC', system-ui,
-    sans-serif;
-  --font-mono: 'Cascadia Code', 'Fira Code', ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC',
+    'Hiragino Sans GB', 'Microsoft YaHei UI', 'Microsoft YaHei', 'Source Han Sans SC',
+    'Noto Sans CJK SC', system-ui, sans-serif;
+  --font-mono: 'Cascadia Code', 'JetBrains Mono', 'Fira Code', ui-monospace, 'SF Mono', Menlo,
+    Consolas, monospace;
+  --font-serif-italic: 'Cormorant Garamond', 'Palatino Linotype', 'Book Antiqua', Georgia,
+    'Times New Roman', serif;
 
   font-family: var(--font-sans);
   font-size: 16px;
@@ -35,14 +64,41 @@
 }
 
 [data-theme='dark'] {
-  --bg: #141517;
-  --surface: #1d1e21;
-  --text: #cdced1;
-  --heading: #ececea;
-  --muted: #8e9197;
-  --border: #2a2b2f;
-  --accent: #86acd6;
-  --accent-bg: #1e2a37;
+  --bg: #0b0e15;
+  --bg-elevated: #121723;
+  --bg-glass: rgba(11, 14, 21, 0.76);
+  --surface: #171d2c;
+  --surface-hover: #1f273a;
+  --code-bg: #101521;
+  --code-bar: #171e2f;
+
+  --heading: #f1f5f9;
+  --text: #cbd5e1;
+  --muted: #8a99b2;
+
+  --border: rgba(148, 163, 184, 0.13);
+  --border-strong: rgba(148, 163, 184, 0.25);
+  --border-accent: rgba(126, 174, 232, 0.42);
+
+  --accent: #7eaee8;
+  --accent-hover: #a2c7f3;
+  --accent-soft: #9dc2ef;
+  --accent-bg: rgba(126, 174, 232, 0.13);
+  --gold: #d6b47a;
+  --gold-bg: rgba(214, 180, 122, 0.12);
+
+  --glow-1: rgba(84, 142, 224, 0.24);
+  --glow-2: rgba(154, 118, 214, 0.16);
+  --glow-3: rgba(214, 180, 122, 0.1);
+  --grid-line: rgba(148, 163, 184, 0.055);
+
+  --mark-bg: rgba(214, 180, 122, 0.26);
+  --mark-text: #fdecc8;
+
+  --shadow-sm: 0 2px 10px rgba(0, 0, 0, 0.28);
+  --shadow-md: 0 14px 36px rgba(0, 0, 0, 0.45);
+  --shadow-glow: 0 16px 44px rgba(84, 142, 224, 0.22);
+
   color-scheme: dark;
 }
 
@@ -58,12 +114,11 @@
 body {
   background: var(--bg);
   min-height: 100vh;
-  transition: background-color 0.2s ease, color 0.2s ease;
+  transition: background-color 0.25s ease, color 0.25s ease;
 }
 
-/* 锚点跳转（含目录点击）时标题上方留一点空 */
 :where(h1, h2, h3, h4, h5, h6)[id] {
-  scroll-margin-top: 24px;
+  scroll-margin-top: 84px;
 }
 
 a {
@@ -80,7 +135,23 @@ button {
   color: inherit;
 }
 
-/* 内容容器：所有页面共用，宽度和左右留白统一 */
+/* 细滚动条 */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: var(--border-strong);
+  border-radius: 999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: var(--muted);
+}
+
+/* 统一版心容器 */
 .container {
   width: 100%;
   max-width: var(--site-width);
@@ -88,23 +159,46 @@ button {
   padding: 0 var(--gutter);
 }
 
-/* 页面大标题（文章 / 关于 / 404） */
 .page-title {
-  font-size: 26px;
-  font-weight: 700;
-  line-height: 1.35;
+  font-size: 30px;
+  font-weight: 750;
+  line-height: 1.25;
+  letter-spacing: -0.02em;
   color: var(--heading);
 }
 
 ::selection {
-  background: color-mix(in srgb, var(--accent) 22%, transparent);
+  background: color-mix(in srgb, var(--accent) 24%, transparent);
 }
 
-/* 键盘导航焦点框：只对 Tab 出来的焦点显示，鼠标点击不出现 */
 :where(a, button, input, [tabindex]):focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
-  border-radius: 3px;
+  border-radius: 6px;
+}
+
+/* 入场微动效 */
+@keyframes rise-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.rise {
+  animation: rise-in 0.45s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.rise-delay-1 {
+  animation-delay: 0.06s;
+}
+
+.rise-delay-2 {
+  animation-delay: 0.12s;
 }
 
 @media (prefers-reduced-motion: no-preference) {
@@ -127,18 +221,23 @@ button {
   :root {
     --gutter: 18px;
   }
+
+  .page-title {
+    font-size: 25px;
+  }
 }
 
-/* ========== 打印 / 另存为 PDF ==========
-   只留正文：导航、页脚、目录、浮动按钮、进度条、上下篇导航全部隐藏。 */
+/* ========== 打印 / 另存为 PDF ========== */
 @media print {
-  .navbar,
+  .ambient-bg,
+  .navbar-wrap,
   .footer,
   .progress-bar,
   .float-actions,
   .article-toc,
   .toc-overlay,
   .toc-drawer,
+  .lightbox-overlay,
   .prev-next,
   .article-footer,
   .heading-anchor,
@@ -148,5 +247,6 @@ button {
 
   body {
     background: #fff;
+    color: #111;
   }
 }

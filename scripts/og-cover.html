@@ -17,14 +17,14 @@
   body {
     position: relative;
     font-family: 'Microsoft YaHei UI', 'Microsoft YaHei', 'PingFang SC', sans-serif;
-    background: #fcfcfb;
-    color: #16181c;
+    background: #faf9f6;
+    color: #1a1d23;
     display: flex;
     align-items: center;
     gap: 64px;
     padding: 0 104px;
   }
-  /* 左侧一条墨蓝色竖边，卡片在聊天列表里缩成小图时也能认出来 */
+  /* 左侧一条靛青蓝竖边，卡片在聊天列表里缩成小图时也能认出来 */
   body::before {
     content: '';
     position: absolute;
@@ -32,31 +32,33 @@
     top: 0;
     bottom: 0;
     width: 14px;
-    background: #2c5d8f;
+    background: #2e5c8a;
   }
   img {
-    width: 248px;
-    height: 248px;
+    width: 256px;
+    height: 256px;
     border-radius: 50%;
     flex-shrink: 0;
-    box-shadow: 0 0 0 1px #e6e6e3;
+    object-fit: cover;
+    box-shadow: 0 0 0 1px #e5e2dc, 0 12px 32px rgba(26, 29, 35, 0.08);
   }
   h1 {
-    font-size: 76px;
+    font-size: 74px;
     font-weight: 700;
     letter-spacing: 0.01em;
     line-height: 1.2;
   }
   .tagline {
-    margin-top: 26px;
+    margin-top: 24px;
     font-size: 30px;
     line-height: 1.7;
-    color: #74777d;
+    color: #6b7280;
   }
   .url {
-    margin-top: 40px;
+    margin-top: 38px;
     font-size: 24px;
-    color: #2c5d8f;
+    font-family: 'Cascadia Code', Consolas, monospace;
+    color: #2e5c8a;
     letter-spacing: 0.02em;
   }
 </style>
@@ -64,8 +66,8 @@
 <body>
   <img src="../public/avatar.webp" alt="">
   <div>
-    <h1>算不尽的博客</h1>
-    <p class="tagline">迎着风，迎向远方的天空<br>路上也有艰难，也有那解脱，都走得从容</p>
+    <h1>Suan2INF</h1>
+    <p class="tagline">You’d better know where you’re going<br>You’re a wanderer just like me</p>
     <p class="url">suan2inf.github.io/run-blog</p>
   </div>
 </body>

@@ -1,23 +1,38 @@
 <template>
   <div class="container blog">
-    <div class="blog-head">
-      <h1 class="page-title">文章</h1>
+    <div class="blog-head rise">
+      <div class="title-group">
+        <h1 class="page-title">文章</h1>
+        <span class="blog-stats" v-if="siteStats.count">
+          {{ siteStats.count }} 篇 · 约 {{ formatCount(siteStats.totalWords) }} 字
+        </span>
+      </div>
+
       <div class="search-box">
-        <svg class="search-icon" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
+        <svg class="search-icon" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+          <circle cx="11" cy="11" r="7" />
+          <path d="m20 20-3.5-3.5" />
+        </svg>
         <input
           ref="searchInputRef"
           v-model="query"
           type="search"
-          placeholder="搜索标题和正文"
+          placeholder="搜索标题与正文（支持空格多词）"
           aria-label="搜索文章"
           @keyup.enter="commitSearch(true)"
         />
-        <kbd class="search-kbd" aria-hidden="true">/</kbd>
+        <button
+          v-if="query"
+          type="button"
+          class="search-clear"
+          @click="clearQuery"
+          aria-label="清空搜索"
+        >×</button>
+        <kbd v-else class="search-kbd" aria-hidden="true">/</kbd>
       </div>
     </div>
 
-    <!-- 标签筛选：文章打了标签才出现 -->
-    <div class="tag-row" v-if="allTags.length" role="group" aria-label="按标签筛选">
+    <div class="tag-row rise" v-if="allTags.length" role="group" aria-label="按标签筛选">
       <button
         type="button"
         class="tag"
@@ -36,35 +51,39 @@
       >{{ tag.name }}<span class="tag-count">{{ tag.count }}</span></button>
     </div>
 
-    <p class="summary-line" aria-live="polite">
-      <template v-if="searchQuery || activeTag">
-        <template v-if="searchQuery">搜索「{{ searchQuery }}」</template>
-        <template v-if="searchQuery && activeTag"> · </template>
-        <template v-if="activeTag">标签「{{ activeTag }}」</template>
-        ，共 {{ matched.length }} 篇
-        <button type="button" class="clear-btn" @click="clearFilters">清除</button>
-      </template>
-      <template v-else>共 {{ matched.length }} 篇</template>
+    <p class="summary-line" v-if="searchQuery || activeTag" aria-live="polite">
+      <template v-if="searchQuery">搜索「{{ searchQuery }}」</template>
+      <template v-if="searchQuery && activeTag"> · </template>
+      <template v-if="activeTag">标签「{{ activeTag }}」</template>
+      ，找到 {{ matched.length }} 篇
+      <button type="button" class="clear-btn" @click="clearFilters">清除筛选</button>
     </p>
 
-    <PostList v-if="matched.length" :articles="matched" />
-    <p class="empty" v-else>{{ searchQuery || activeTag ? '没有匹配的文章' : '还没有文章' }}</p>
+    <div class="list-wrap rise rise-delay-1">
+      <PostList v-if="matched.length" :articles="matched" :highlightQuery="searchQuery" />
+      <p class="empty" v-else>{{ searchQuery || activeTag ? '没有匹配的文章，换个关键词试试。' : '还没有文章。' }}</p>
+    </div>
   </div>
 </template>
 
 <script setup>
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { allTags, ensureFullTextIndex, fullTextReady, searchArticles } from '../data/articles'
+import {
+  allTags,
+  ensureFullTextIndex,
+  fullTextReady,
+  searchArticles,
+  siteStats,
+} from '../data/articles'
 import { useHydrated } from '../composables/useHydrated'
+import { formatCount } from '../utils/format'
 import PostList from '../components/PostList.vue'
 
 const route = useRoute()
 const router = useRouter()
 const searchInputRef = ref(null)
 
-// 预渲染的 blog.html 是不带筛选的完整列表；直接打开 /blog?tag=xx 时，
-// 先按完整列表水合，接管完成后再应用 URL 里的搜索词/标签（见 useHydrated）
 const hydrated = useHydrated()
 const urlQuery = computed(() => (hydrated.value ? route.query : {}))
 
@@ -72,7 +91,6 @@ const searchQuery = computed(() => (typeof urlQuery.value.q === 'string' ? urlQu
 const activeTag = computed(() => (typeof urlQuery.value.tag === 'string' ? urlQuery.value.tag : ''))
 const query = ref(searchQuery.value)
 
-// 按 / 快速聚焦搜索框（焦点已经在输入类控件里时不抢）
 function onGlobalKeydown(event) {
   if (event.key !== '/' || event.ctrlKey || event.metaKey || event.altKey) return
   const tag = document.activeElement?.tagName
@@ -84,8 +102,6 @@ function onGlobalKeydown(event) {
 onMounted(() => window.addEventListener('keydown', onGlobalKeydown))
 onBeforeUnmount(() => window.removeEventListener('keydown', onGlobalKeydown))
 
-// 有搜索词时把全文索引拉起来（独立 chunk，拉一次后就绪）。
-// ready 翻转是响应式的，matched 会自动用全文重算一遍。
 watch(
   searchQuery,
   q => {
@@ -94,7 +110,6 @@ watch(
   { immediate: true }
 )
 
-// 元数据在构建时内嵌，搜索和筛选都是前端即时算出来的
 const matched = computed(() => {
   let list = searchArticles(searchQuery.value)
   if (activeTag.value) {
@@ -103,8 +118,6 @@ const matched = computed(() => {
   return list
 })
 
-// 即时搜索：输入停 250ms 后同步进 URL。用 replace 而非 push，
-// 不然每敲一个字就多一条历史记录
 let searchTimer = null
 watch(query, () => commitSearch(false))
 
@@ -119,11 +132,10 @@ function commitSearch(immediate) {
       else delete next.q
       router.replace({ path: '/blog', query: next })
     },
-    immediate ? 0 : 250
+    immediate ? 0 : 220
   )
 }
 
-// 前进/后退（或点了带参数的链接）时把 URL 里的关键词回填进输入框
 watch(searchQuery, q => {
   if (q !== query.value.trim()) query.value = q
 })
@@ -133,6 +145,12 @@ function setTag(tag) {
   if (tag) next.tag = tag
   else delete next.tag
   router.push({ path: '/blog', query: next })
+}
+
+function clearQuery() {
+  query.value = ''
+  commitSearch(true)
+  searchInputRef.value?.focus()
 }
 
 function clearFilters() {
@@ -154,6 +172,23 @@ function clearFilters() {
   gap: 16px;
 }
 
+.title-group {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.blog-stats {
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
 .search-box {
   position: relative;
   display: flex;
@@ -162,43 +197,67 @@ function clearFilters() {
 
 .search-icon {
   position: absolute;
-  left: 11px;
+  left: 12px;
   color: var(--muted);
   pointer-events: none;
 }
 
 .search-box input {
-  width: 260px;
-  padding: 7px 34px 7px 33px;
+  width: 300px;
+  padding: 9px 36px 9px 36px;
   border: 1px solid var(--border);
-  border-radius: var(--radius);
-  background: var(--bg);
+  border-radius: 10px;
+  background: var(--bg-elevated);
   color: var(--text);
   font: inherit;
   font-size: 14px;
   outline: none;
-  transition: border-color 0.15s;
+  box-shadow: var(--shadow-sm);
+  transition: border-color 0.15s, box-shadow 0.15s;
 }
 
 .search-box input::placeholder {
   color: var(--muted);
-  opacity: 0.8;
+  opacity: 0.85;
 }
 
 .search-box input:focus {
   border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-bg);
 }
 
-/* 框内的 / 键提示，聚焦时隐去 */
-.search-kbd {
+.search-box input::-webkit-search-cancel-button {
+  -webkit-appearance: none;
+}
+
+.search-clear {
   position: absolute;
   right: 9px;
-  font-family: var(--font-sans);
-  font-size: 12px;
+  width: 22px;
+  height: 22px;
+  border: none;
+  border-radius: 6px;
+  background: none;
+  color: var(--muted);
+  font-size: 17px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.search-clear:hover {
+  color: var(--heading);
+  background: var(--surface);
+}
+
+.search-kbd {
+  position: absolute;
+  right: 10px;
+  font-family: var(--font-mono);
+  font-size: 11.5px;
   line-height: 1.4;
   color: var(--muted);
   border: 1px solid var(--border);
-  border-radius: 4px;
+  border-radius: 5px;
   padding: 0 6px;
   pointer-events: none;
 }
@@ -207,62 +266,71 @@ function clearFilters() {
   opacity: 0;
 }
 
-/* 标签：纯文字样式，选中时变成强调色浅底 */
 .tag-row {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
-  margin-top: 20px;
+  gap: 8px;
+  margin-top: 22px;
 }
 
 .tag {
-  padding: 3px 10px;
-  border: none;
-  border-radius: var(--radius);
-  background: none;
+  padding: 5px 12px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--bg-elevated);
   color: var(--muted);
-  font-size: 14px;
+  font-size: 13.5px;
   cursor: pointer;
-  transition: color 0.15s, background-color 0.15s;
+  transition: color 0.15s, border-color 0.15s, background-color 0.15s;
 }
 
 .tag:hover {
   color: var(--heading);
+  border-color: var(--border-strong);
   background: var(--surface);
 }
 
 .tag.on {
   color: var(--accent);
+  border-color: var(--border-accent);
   background: var(--accent-bg);
 }
 
 .tag-count {
-  margin-left: 4px;
-  font-size: 12px;
-  opacity: 0.7;
+  margin-left: 5px;
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  opacity: 0.72;
   font-variant-numeric: tabular-nums;
 }
 
 .summary-line {
-  margin-top: 20px;
-  padding-bottom: 10px;
-  border-bottom: 1px solid var(--border);
-  font-size: 14px;
+  margin-top: 18px;
+  padding: 10px 16px;
+  border-radius: 10px;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  font-size: 13.5px;
   color: var(--muted);
 }
 
 .clear-btn {
-  margin-left: 8px;
+  margin-left: 10px;
   border: none;
   background: none;
   color: var(--accent);
-  font-size: 14px;
+  font-size: 13.5px;
+  font-weight: 500;
   cursor: pointer;
 }
 
 .clear-btn:hover {
   text-decoration: underline;
   text-underline-offset: 3px;
+}
+
+.list-wrap {
+  margin-top: 28px;
 }
 
 .empty {
@@ -272,7 +340,7 @@ function clearFilters() {
 
 @media (max-width: 640px) {
   .blog {
-    padding-top: 28px;
+    padding-top: 26px;
   }
 
   .search-box,
